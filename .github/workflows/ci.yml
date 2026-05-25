@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+          cache: maven
+
+      - name: Build and test
+        run: ./mvnw -B verify
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          awk -F',' 'NR>1 {miss+=$4; cov+=$5; bmiss+=$6; bcov+=$7; lmiss+=$8; lcov+=$9} END {
+            printf "Instructions: %.1f%% (%d / %d)\n", cov/(cov+miss)*100, cov, cov+miss;
+            printf "Branches:     %.1f%% (%d / %d)\n", bcov/(bcov+bmiss)*100, bcov, bcov+bmiss;
+            printf "Lines:        %.1f%% (%d / %d)\n", lcov/(lcov+lmiss)*100, lcov, lcov+lmiss
+          }' target/site/jacoco/jacoco.csv
+
+      - name: Upload JaCoCo report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/
